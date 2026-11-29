@@ -83,6 +83,16 @@ public class Mapa extends Activity {
         web.loadUrl("file:///android_asset/mapa.html");
     }
 
+    @Override
+    protected void onDestroy() {
+        if (web != null) {
+            web.loadUrl("about:blank");
+            web.destroy();
+            web = null;
+        }
+        super.onDestroy();
+    }
+
     private boolean spracuj(Uri adresa) {
         if (adresa == null || !"vyber".equals(adresa.getScheme())) return false;
         try {

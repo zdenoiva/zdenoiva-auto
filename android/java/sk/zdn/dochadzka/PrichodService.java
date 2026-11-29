@@ -1,7 +1,6 @@
 package sk.zdn.dochadzka;
 
 import android.app.Service;
-import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.location.Location;
@@ -9,13 +8,10 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.webkit.CookieManager;
-import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
-import org.json.JSONObject;
-import org.json.JSONTokener;
 
 import java.util.Calendar;
 
@@ -24,39 +20,6 @@ import java.util.Calendar;
  * sám (prihlási sa na pozadí a klikne Príchod). Inak ukáže obyčajné oznámenie.
  */
 public class PrichodService extends Service {
-
-    private static final String START_URL = "https://webbox.elko.sk/";
-    private static final String LOGIN_URL = "logindispatcher";
-
-    private static final String JS_STAV =
-            "(function(){"
-            + "try{"
-            + "var telo=document.body;"
-            + "if(telo&&/camera error|notallowederror/i.test(telo.innerText||'')){"
-            + "var b=telo.querySelectorAll('button,[role=button],.btn,a');"
-            + "for(var j=0;j<b.length;j++){var t=(b[j].innerText||'').trim().toLowerCase();"
-            + "if(t==='ok'||t==='close'||t==='zavrieť'||t==='zavriet'){b[j].click();break;}}"
-            + "}}catch(e){}"
-            + "var t=document.getElementById('rdr-last-transaction');"
-            + "if(!t)return 'cakam';"
-            + "var s=(t.innerText||'').replace(/\\s+/g,' ');"
-            + "var d=new Date(),dnes=('0'+d.getDate()).slice(-2)+'.'+('0'+(d.getMonth()+1)).slice(-2)+'.'+d.getFullYear();"
-            + "if(s.indexOf('Príchod')>=0 && s.indexOf(dnes)>=0)return 'uz';"
-            + "if(s.indexOf('Odchod')<0 && s.indexOf('Príchod')<0)return 'ine';"
-            + "var a=document.querySelectorAll('button.rdr-make-transaction'),b=null,i,l;"
-            + "for(i=0;i<a.length;i++){l=a[i].getAttribute('data-label')||a[i].innerText||'';"
-            + "if(l.indexOf('Príchod')>=0){b=a[i];break;}}"
-            + "if(!b)return 'netlacidlo';"
-            + "b.click();return 'kliknute';"
-            + "})()";
-
-    private static final String JS_POTVRD =
-            "(function(){var b=document.getElementById('rdr-confirm-btn');"
-            + "if(!b)return 'nie';b.click();return 'ok';})()";
-
-    private static final String JS_TEXT =
-            "(function(){var t=document.getElementById('rdr-last-transaction');"
-            + "return t?(t.innerText||'').replace(/\\s+/g,' '):'';})()";
 
     private final Handler hlavny = new Handler(Looper.getMainLooper());
     private WebView web;
@@ -132,7 +95,7 @@ public class PrichodService extends Service {
             @Override
             public void onPageFinished(WebView v, String adresa) {
                 if (hotovo) return;
-                if (adresa != null && adresa.contains(LOGIN_URL)) {
+                if (adresa != null && adresa.contains(WebBox.LOGIN_URL)) {
                     prihlas(meno, heslo);
                 } else if (cakam) {
                     skusStav();
@@ -141,7 +104,7 @@ public class PrichodService extends Service {
         });
 
         cakam = true;
-        web.loadUrl(START_URL);
+        web.loadUrl(WebBox.START_URL);
 
         // poistka: keď sa do dvoch minút nič nezapíše, ponúkneme obyčajné oznámenie
         hlavny.postDelayed(new Runnable() {
@@ -152,19 +115,7 @@ public class PrichodService extends Service {
     }
 
     private void prihlas(String meno, String heslo) {
-        String js = "(function(){"
-                + "var u=document.getElementById('username'),p=document.getElementById('password');"
-                + "if(!u||!p)return 0;"
-                + "var r=document.querySelector(\"input[name='_loginto'][value='webreader']\");"
-                + "if(r&&!r.checked){r.checked=true;r.dispatchEvent(new Event('change',{bubbles:true}));}"
-                + "u.value=" + JSONObject.quote(meno) + ";"
-                + "p.value=" + JSONObject.quote(heslo) + ";"
-                + "u.dispatchEvent(new Event('input',{bubbles:true}));"
-                + "p.dispatchEvent(new Event('input',{bubbles:true}));"
-                + "var b=document.querySelector(\"button[type='submit'],input[type='submit']\");"
-                + "if(b){b.click();return 1}return 0;"
-                + "})()";
-        web.evaluateJavascript(js, null);
+        web.evaluateJavascript(WebBox.prihlasJs(meno, heslo), null);
     }
 
     private void skusStav() {
@@ -173,9 +124,9 @@ public class PrichodService extends Service {
             padlo();
             return;
         }
-        web.evaluateJavascript(JS_STAV, new android.webkit.ValueCallback<String>() {
+        web.evaluateJavascript(WebBox.JS_STAV, new android.webkit.ValueCallback<String>() {
             public void onReceiveValue(String hodnota) {
-                String stav = dekoduj(hodnota);
+                String stav = WebBox.dekoduj(hodnota);
                 if ("kliknute".equals(stav)) {
                     hlavny.postDelayed(new Runnable() {
                         public void run() {
@@ -198,9 +149,9 @@ public class PrichodService extends Service {
     }
 
     private void potvrd(final int zostava) {
-        web.evaluateJavascript(JS_POTVRD, new android.webkit.ValueCallback<String>() {
+        web.evaluateJavascript(WebBox.JS_POTVRD, new android.webkit.ValueCallback<String>() {
             public void onReceiveValue(String hodnota) {
-                if ("ok".equals(dekoduj(hodnota))) {
+                if ("ok".equals(WebBox.dekoduj(hodnota))) {
                     hlavny.postDelayed(new Runnable() {
                         public void run() {
                             over(5);
@@ -220,9 +171,9 @@ public class PrichodService extends Service {
     }
 
     private void over(final int zostava) {
-        web.evaluateJavascript(JS_TEXT, new android.webkit.ValueCallback<String>() {
+        web.evaluateJavascript(WebBox.JS_TEXT, new android.webkit.ValueCallback<String>() {
             public void onReceiveValue(String hodnota) {
-                String text = dekoduj(hodnota);
+                String text = WebBox.dekoduj(hodnota);
                 if (text.contains("Príchod")) {
                     uspech(text, true);
                 } else if (zostava > 0) {
@@ -267,15 +218,5 @@ public class PrichodService extends Service {
         }
         stopForeground(true);
         stopSelf();
-    }
-
-    private static String dekoduj(String json) {
-        if (json == null || json.equals("null")) return "";
-        try {
-            Object hodnota = new JSONTokener(json).nextValue();
-            return hodnota == null ? "" : hodnota.toString();
-        } catch (Exception e) {
-            return json.replace("\"", "");
-        }
     }
 }

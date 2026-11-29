@@ -185,6 +185,7 @@ final class Aktualizacie {
 
         final android.os.Handler hlavny = new android.os.Handler(
                 android.os.Looper.getMainLooper());
+        final int[] pokusov = {0};
         final Runnable[] krok = new Runnable[1];
         krok[0] = new Runnable() {
             public void run() {
@@ -215,6 +216,11 @@ final class Aktualizacie {
                 }
                 if (stav == android.app.DownloadManager.STATUS_FAILED) {
                     Toast.makeText(aktivita, "Stiahnutie zlyhalo", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (++pokusov[0] > 120) {
+                    Toast.makeText(aktivita, "Stiahnutie trvá príliš dlho",
+                            Toast.LENGTH_LONG).show();
                     return;
                 }
                 hlavny.postDelayed(krok[0], 1500);

@@ -206,6 +206,12 @@ public class Nastavenia extends Activity {
         if (najblizsie != null) obnov();
     }
 
+    @Override
+    public void onRequestPermissionsResult(int kod, String[] povolenia, int[] vysledky) {
+        super.onRequestPermissionsResult(kod, povolenia, vysledky);
+        obnov();
+    }
+
     private String popisNajblizsieho() {
         long kedy = Planovac.najblizsiCas(cas.getHour(), cas.getMinute(),
                 pracovne.isChecked(), sviatky.isChecked());
